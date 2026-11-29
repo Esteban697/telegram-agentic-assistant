@@ -80,6 +80,7 @@ async def prepare_approval(
     tool_name: str,
     arguments: dict[str, Any],
     validator: Any | None = None,
+    preview_text: str | None = None,
 ) -> ApprovalRequest:
     """Create the `pending` action the approval prompt is built from.
 
@@ -92,7 +93,7 @@ async def prepare_approval(
         chat_id=chat_id,
         action_type=tool_name,
         args=arguments,
-        preview_text=preview_text_for(tool_name, arguments),
+        preview_text=preview_text or preview_text_for(tool_name, arguments),
         validator=validator,
     )
 

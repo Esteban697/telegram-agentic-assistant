@@ -135,6 +135,21 @@ contienen tokens, claves, documentos, embeddings ni el contenido de los mensajes
 - **Regla.** El resumen solo lee: no ejecuta herramientas, no escribe en la base de datos y no
   registra títulos de eventos ni recordatorios en logs.
 
+## 2.6 Gastos compartidos: SplitTogether no responde o rechaza
+
+- **Síntoma.** El asistente responde `error.split_unavailable`, `error.split_auth`,
+  `error.split_not_linked` o `error.split_validation`. El detalle lleva `api_code` y `request_id` de
+  SplitTogether, que es lo que hay que citar al reportar.
+- **Qué ocurre.** `error.split_auth` es el token de servicio (despliegue, no usuario);
+  `split_not_linked` es una cuenta sin vincular (Ajustes → Conectar Telegram, código de un uso);
+  `split_validation` trae el campo rechazado; `split_conflict` es un borrador caducado (15 min) o un
+  grupo archivado; `split_draft_changed` significa que las cifras cambiaron desde que se mostraron.
+- **Respuesta.** Para `split_auth`: comprobar que `taa-prod-splittogether-agent-token-regional` tiene
+  la misma versión que `AGENT_SERVICE_TOKEN` en SplitTogether y redesplegar si se rotó. Para el
+  resto, el mensaje ya dice qué hacer; no reintentar en bucle.
+- **Regla.** El token de servicio nunca aparece en logs ni en mensajes; los cuerpos de gasto tampoco
+  se registran (solo código, estado y `request_id`).
+
 ## 3. Telegram: límite de tasa (429)
 
 - **Síntoma.** Un mensaje de respuesta no se entrega. Logs: `telegram rate limited` con

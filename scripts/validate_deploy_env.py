@@ -47,6 +47,7 @@ PLACEHOLDER_VALUES: dict[str, str] = {
     "TELEGRAM_BOT_TOKEN": "placeholder-bot-token",
     "TELEGRAM_WEBHOOK_SECRET": "placeholder-webhook-secret",
     "OLLAMA_API_KEY": "placeholder-ollama-key",
+    "SPLITTOGETHER_AGENT_TOKEN": "placeholder-split-together-token",
     # The shape the deploy actually ships: Supabase's pooler over TCP with TLS, not a Cloud SQL
     # socket. Only the shape matters to validation, but it must be the deployed shape.
     "DATABASE_URL": (

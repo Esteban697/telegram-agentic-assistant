@@ -27,6 +27,9 @@ APP_DIR = Path(__file__).resolve().parents[2] / "app"
 _ALLOWED_SPANISH = {
     "messages.py",  # the catalogue itself
     "prompts.py",  # the system prompt: sent to the model, never rendered to the user
+    # The expense-intent instruction carries Spanish examples ("pagué yo") and the vocabulary
+    # the resolver recognises ("yo", "todos"). None of it is shown to the user.
+    "split_intent.py",
 }
 
 # Helpers that send text to Telegram. In every one of them a positional string argument is the
@@ -111,6 +114,15 @@ _ALLOWED_PLACEHOLDERS = frozenset(
         "maximum",
         "precipitation",
         "description",
+        # SplitTogether
+        "reason",
+        "options",
+        "receipt",
+        "group",
+        "allocated",
+        "total",
+        "payer",
+        "date",
     }
 )
 

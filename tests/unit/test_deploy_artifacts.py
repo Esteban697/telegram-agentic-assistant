@@ -770,6 +770,7 @@ EXPECTED_SECRETS = {
     "DATABASE_URL",
     "DATABASE_SYNC_URL",
     "GOOGLE_OAUTH_CREDENTIALS",
+    "SPLITTOGETHER_AGENT_TOKEN",
 }
 
 
@@ -1196,8 +1197,8 @@ def test_resuming_resolves_the_secret_version_instead_of_pinning_one(
         ["--from-step", "8"], secrets_dir=secrets_dir, extra_env={"TAA_ALLOWED_USER_IDS": "42"}
     ).stdout
 
-    assert version_resolution_count(plan) == 5, (
-        "each of the five secrets must be resolved exactly once: "
+    assert version_resolution_count(plan) == 6, (
+        "each of the six secrets must be resolved exactly once: "
         f"{version_resolution_count(plan)} lookups found"
     )
     assert "resolver la versión activa" in plan

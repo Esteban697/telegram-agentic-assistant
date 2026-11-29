@@ -41,7 +41,7 @@ y la respuesta fue correcta. La primera prueba real expuso dos defectos del mode
 llamada como texto y calculó mal la fecha); se corrigieron en `2f69340` resolviendo días relativos
 y rangos en servidor (ver §7.11).
 
-Infraestructura: Cloud Run (servicio + 3 jobs), 3 schedulers habilitados, 5 secretos con versión
+Infraestructura: Cloud Run (servicio + 3 jobs), 3 schedulers habilitados, 6 secretos con versión
 fijada, webhook registrado sin `last_error_message`, Supabase (PostgreSQL 17.11 + pgvector 0.8.2).
 
 ---
@@ -241,7 +241,7 @@ lo dice con el comando exacto. No hay ningún salto silencioso.
   `max-instances=1`; `/health` y `/readyz` en verde.
 - Cuatro Cloud Run Jobs (recordatorios, documentos, reanudación y facturación), cuatro Scheduler
   habilitados.
-- Cinco secretos en Secret Manager con **versión fijada numéricamente** (nunca `latest`).
+- Seis secretos en Secret Manager con **versión fijada numéricamente** (nunca `latest`).
 - **Calendario (revisión `00006-krn`):** `GOOGLE_CALENDAR_ENABLED=true`, calendario `primary`,
   secreto `taa-prod-google-oauth-credentials:2`, Calendar API habilitada, y lectura real de
   `list_events`/`freeBusy` verificada. La consulta "¿Qué tengo este sábado?" respondió desde
@@ -419,7 +419,12 @@ presenten como resueltos (spec §16).
     así que el job de facturación siguió ejecutando la imagen anterior tras el primer redeploy.
     `deploy.sh` ahora ejecuta `gcloud run jobs update` para los tres jobs tras crearlos; la
     imagen, el comando y el entorno quedan sincronizados.
-19. **Resumen matinal (07:30).** Un tercer job diario compone agenda del día, recordatorios aún
+19. **Gastos compartidos con SplitTogether.** La API de Splitwise exige plan Pro desde 2026, así
+    que la integración habla con SplitTogether (proyecto propio): enlace de cuenta con token de un
+    solo uso, borradores validados por su API, y confirmación de nivel 2 enlazada al digest de las
+    cifras mostradas. El asistente no calcula repartos ni convierte moneda; pregunta cuando falta un
+    dato. La foto del ticket se lee con el modelo de visión y no se almacena.
+20. **Resumen matinal (07:30).** Un tercer job diario compone agenda del día, recordatorios aún
     pendientes, tiempo (Open-Meteo, sin clave) y gasto del asistente de ayer en un único mensaje.
     Cada sección degrada por separado y `JOB_REPORT` informa de cuáles se enviaron; una autorización
     de Calendar caducada aparece como una frase, no como un día vacío. Cubierto por

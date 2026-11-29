@@ -26,6 +26,9 @@ from typing import Any
 from app.agent.graph import ChatAgent
 from app.agent.prompts import DEFAULT_IMAGE_QUESTION, VISION_SYSTEM_PROMPT
 from app.bot import messages
+from app.services.split_flow import PreparedExpense, SplitFlow
+from app.services.split_intent import Clarification
+from app.tools.split import ConfirmArgs
 from app.bot.billing_report import compose_report
 from app.bot.keyboards import (
     approval_keyboard,
@@ -91,6 +94,7 @@ class TelegramHandlers:
         document_tools: Any | None = None,
         vision_model: ChatModel | None = None,
         billing_service: Any | None = None,
+        split_flow: SplitFlow | None = None,
     ) -> None:
         self._settings = settings
         self._telegram = telegram
@@ -105,6 +109,7 @@ class TelegramHandlers:
         self._documents = document_tools
         self._vision = vision_model
         self._billing = billing_service
+        self._split = split_flow
 
     # ------------------------------------------------------------------ #
     # Entry point
@@ -327,7 +332,10 @@ class TelegramHandlers:
         image bytes are never stored or logged; only the caption and the answer are recorded.
         """
 
-        if self._vision is None:
+        # The expense flow has its own vision client and can still proceed from the caption when
+        # the question-answering model is not configured, so the gate is only for the Q&A path.
+        expense_route = self._split is not None and messages.wants_expense(caption)
+        if self._vision is None and not expense_route:
             await self._reply(identity.chat_id, messages.render("images.unavailable"))
             return HandlerOutcome(status=STATUS_IGNORED, replied=True, detail="vision_disabled")
 
@@ -355,6 +363,12 @@ class TelegramHandlers:
             return HandlerOutcome(status=STATUS_PROCESSED, replied=True, detail="unsupported_image")
 
         prompt = caption.strip() or DEFAULT_IMAGE_QUESTION
+
+        if self._split is not None and messages.wants_expense(prompt):
+            return await self._handle_expense_image(
+                identity, image=downloaded.content, prompt=prompt, update_id=update_id
+            )
+
         prepared = None
         owns_turn = False
         answered = False
@@ -422,6 +436,93 @@ class TelegramHandlers:
         finally:
             if owns_turn:
                 await self._close_turn(prepared, failed=not answered)
+
+    async def _handle_expense_image(
+        self,
+        identity: TelegramIdentity,
+        *,
+        image: bytes,
+        prompt: str,
+        update_id: int | None,
+    ) -> HandlerOutcome:
+        """Photo + instruction → prepared draft + the standard Approve/Reject buttons.
+
+        Nothing is created here: the flow returns a server-side draft and this method prepares
+        the level-2 confirmation, which the existing callback path executes.
+        """
+
+        assert self._split is not None  # guarded by the caller
+        try:
+            prepared = await self._split.prepare(
+                telegram_user_id=identity.user_id, text=prompt, image=image
+            )
+        except AssistantError as exc:
+            _logger.warning("split expense failed", extra=exc.as_log_fields())
+            await self._reply(
+                identity.chat_id,
+                messages.render(
+                    exc.message_key,
+                    detail=(getattr(exc, "detail", "") or "")[:300],
+                    reason=str(getattr(exc, "api_code", "") or ""),
+                ),
+            )
+            return HandlerOutcome(status=STATUS_FAILED, replied=True, detail=exc.code)
+
+        if isinstance(prepared, Clarification):
+            text = messages.render(prepared.key, **prepared.params)
+            await self._reply(identity.chat_id, text)
+            await self._record_image_turn(identity, prompt, text, update_id)
+            return HandlerOutcome(
+                status=STATUS_PROCESSED, replied=True, detail="split_clarification"
+            )
+
+        assert isinstance(prepared, PreparedExpense)
+        await self._reply(identity.chat_id, prepared.preview_text)
+
+        if self._approvals is None:  # pragma: no cover - always wired in production
+            await self._reply(identity.chat_id, messages.render("error.split_unavailable"))
+            return HandlerOutcome(
+                status=STATUS_FAILED, replied=True, detail="split_no_approvals"
+            )
+
+        request = await self._approvals.prepare(
+            user_id=identity.user_id,
+            chat_id=identity.chat_id,
+            action_type="confirm_split_expense",
+            args={"draft_id": prepared.draft_id, "digest": prepared.digest},
+            preview_text=prepared.preview_text,
+            validator=lambda raw: ConfirmArgs.model_validate(raw).model_dump(mode="json"),
+        )
+        await self._send_approval_prompt(
+            identity,
+            {
+                "action_id": request.action_id,
+                "args_revision": request.args_revision,
+                "args_hash": request.args_hash,
+                "preview_text": prepared.preview_text,
+            },
+        )
+        await self._record_image_turn(identity, prompt, prepared.preview_text, update_id)
+        return HandlerOutcome(
+            status=STATUS_PROCESSED, replied=True, detail="split_approval_requested"
+        )
+
+    async def _record_image_turn(
+        self,
+        identity: TelegramIdentity,
+        prompt: str,
+        reply_text: str,
+        update_id: int | None,
+    ) -> None:
+        try:
+            await self._conversations.record(
+                chat_id=identity.chat_id,
+                user_text=f"[imagen] {prompt}",
+                assistant_text=reply_text,
+                telegram_update_id=update_id,
+            )
+        except AssistantError as exc:  # pragma: no cover - the reply is already delivered
+            _logger.warning("could not record the image turn", extra=exc.as_log_fields())
 
     async def _close_turn(self, prepared: Any, *, failed: bool = False) -> None:
         if self._queue is None or prepared is None:

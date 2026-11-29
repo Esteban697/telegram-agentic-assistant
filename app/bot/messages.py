@@ -209,6 +209,91 @@ CATALOGUE: Final[dict[str, str]] = {
     "error.reservation_not_supported": (
         "No hay ninguna integración de reservas, así que no puedo completarla."
     ),
+    # --- SplitTogether (gastos compartidos) -------------------------------- #
+    "error.intent_unreadable": (
+        "No he entendido los detalles del gasto. Dímelo en una frase: grupo, importe y con "
+        "quién lo compartes."
+    ),
+    "error.receipt_unreadable": (
+        "No consigo leer el recibo con seguridad. Prueba con una foto más nítida o dime el "
+        "importe total y el sitio, y lo preparo igual."
+    ),
+    # --- Previsualización y resultado del gasto compartido ----------------- #
+    "split.preview.title": "Gasto preparado (sin confirmar)",
+    "split.preview.head": "Gasto: {description} · {amount}",
+    "split.preview.meta": "Grupo: {group} · Fecha: {date} · Pagó: {payer}",
+    "split.preview.method_equal": "Reparto: a partes iguales entre {count} personas.",
+    "split.preview.method_exact": "Reparto: importes exactos por persona.",
+    "split.preview.method_percentage": "Reparto: porcentajes por persona.",
+    "split.preview.method_weighted": "Reparto: por pesos.",
+    "split.preview.share": "· {name}: {amount}",
+    "split.preview.totals_ok": "Las partes suman {amount}: cuadra.",
+    "split.preview.totals_bad": "Aviso: las partes suman {total} y el gasto es {amount}.",
+    "split.preview.duplicate": (
+        "Aviso: ya existe un gasto parecido ({description} · {amount} · {date})."
+    ),
+    "split.preview.low_confidence": (
+        "Aviso: el recibo no se leyó con seguridad; revisa el importe."
+    ),
+    "split.preview.expires": "El borrador caduca en {minutes} minutos.",
+    "split.created": "Gasto creado en {group}: {description} · {amount}.",
+    "split.cancelled": "He descartado el borrador.",
+    "split.link_ok": "Cuenta de SplitTogether vinculada.",
+    "split.clarify.no_vision": (
+        "No puedo leer imágenes ahora mismo, así que dime el importe y el sitio del gasto."
+    ),
+    # --- Preguntas de aclaración del gasto compartido ---------------------- #
+    "split.clarify.no_group": (
+        "No veo ningún grupo en tu cuenta de SplitTogether. Crea uno en la app y lo apunto ahí."
+    ),
+    "split.clarify.group": "¿En qué grupo lo apunto: {options}?",
+    "split.clarify.no_membership": (
+        "Tu cuenta no aparece como miembro del grupo {group}, así que SplitTogether no me deja "
+        "apuntar el gasto ahí."
+    ),
+    "split.clarify.description": "¿Qué es el gasto? Dime una descripción corta.",
+    "split.clarify.amount": "¿De cuánto es el gasto?",
+    "split.clarify.currency": (
+        "El recibo está en {receipt} y el grupo en {group}. ¿Prefieres apuntarlo en el grupo "
+        "con el importe de {group}?"
+    ),
+    "split.clarify.participants": "¿Entre quién lo reparto: {options}?",
+    "split.clarify.payer": "¿Quién pagó: {options}?",
+    "split.clarify.split_method": (
+        "No me queda claro cómo repartirlo. Dime «a partes iguales», importes exactos o "
+        "porcentajes."
+    ),
+    "split.clarify.unsupported": (
+        "El reparto por productos todavía no está disponible por el asistente. Puedo hacerlo a "
+        "partes iguales, por importes exactos o por porcentajes."
+    ),
+    "split.clarify.exact_mismatch": (
+        "Los importes que me diste suman {allocated} céntimos y el total es {amount}. ¿Ajusto "
+        "alguno?"
+    ),
+    "split.clarify.percentage": (
+        "Los porcentajes suman {total} puntos básicos y tienen que sumar 10000 (100%)."
+    ),
+    "error.split_unavailable": (
+        "No puedo contactar con SplitTogether ahora mismo. Inténtalo de nuevo en un momento."
+    ),
+    "error.split_not_linked": (
+        "Tu cuenta de Telegram no está vinculada a SplitTogether. Abre la app, entra en "
+        "Ajustes → Conectar Telegram y envíame el código que te dé."
+    ),
+    "error.split_auth": (
+        "SplitTogether ha rechazado las credenciales del asistente. Hay que revisar el "
+        "despliegue; no es algo que puedas arreglar desde el chat."
+    ),
+    "error.split_validation": (
+        "SplitTogether ha rechazado el gasto: {detail}. Dime qué corrijo y lo preparo otra vez."
+    ),
+    "error.split_conflict": (
+        "Ese borrador de gasto ya no se puede usar: {reason}. Preparo uno nuevo si quieres."
+    ),
+    "error.split_not_found": (
+        "No encuentro ese borrador de gasto en SplitTogether. Preparo uno nuevo si quieres."
+    ),
     "error.not_available": (
         "El comando {command} todavía no está disponible. Llegará en una fase posterior."
     ),
@@ -251,6 +336,33 @@ CATALOGUE: Final[dict[str, str]] = {
     "brief.weather.temperature": "Tiempo en {city}: {temperature} °C.",
     "brief.spend.line": "Gasto de ayer: {amount} {currency}.",
 }
+
+# Words that send a photo to the shared-expense flow instead of plain vision Q&A. They are
+# action-shaped on purpose: "¿cuánto pone la cuenta?" is a question, "apunta esto" is a request.
+EXPENSE_HINTS: Final[tuple[str, ...]] = (
+    "gasto",
+    "gastos",
+    "split",
+    "divide",
+    "dividir",
+    "reparte",
+    "repartir",
+    "apunta",
+    "apúntalo",
+    "apuntalo",
+    "añade",
+    "anade",
+    "guarda",
+    "mete ",
+)
+
+
+def wants_expense(text: str) -> bool:
+    """True when the caption asks to record an expense rather than to look at a photo."""
+
+    lowered = text.casefold()
+    return any(hint in lowered for hint in EXPENSE_HINTS)
+
 
 # Spanish calendar data for the brief. It lives here, next to the templates that use it, because
 # `test_messages` asserts that every user-facing Spanish literal comes from this module.

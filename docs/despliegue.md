@@ -52,7 +52,7 @@ recursos son céntimos o cero a este volumen.
 | Cloud Scheduler ×3 | `taa-prod-job-dispatcher-tick`, `taa-prod-job-billing-tick`, `taa-prod-job-morning-tick` | 3 jobs/mes: el nivel gratuito cubre 3 por cuenta de facturación | 0 |
 | Artifact Registry | `taa-prod-images` | Sí, por GB almacenado | pendiente de confirmar |
 | Cloud Storage | `taa-prod-documents` | Sí, por GB y operaciones | pendiente de confirmar |
-| Secret Manager | 5 secretos regionales | Sí, por versión y por acceso | pendiente de confirmar |
+| Secret Manager | 6 secretos regionales | Sí, por versión y por acceso | pendiente de confirmar |
 | Cloud Logging / métricas | `taa-prod-errors` | Gratis hasta la franquicia | 0–bajo |
 | Vertex AI (embeddings) | — | Sí, por llamada | pendiente de confirmar |
 | Ollama Cloud | — | Sí, por token (cuenta del usuario) | pendiente de confirmar |
@@ -189,7 +189,7 @@ bash scripts/deploy.sh --dump-env               # el entorno exacto de cada comp
 | 3 | `scripts/audit_image.py --self-test` + `--image` | auditoría de secretos | sin coste |
 | 4 | `artifacts repositories create` + `docker push` | Artifact Registry + imagen | **primera creación facturable**; pendiente de confirmar |
 | 5 | `iam service-accounts create` ×2 | `taa-prod-runtime`, `taa-prod-scheduler` | gratis |
-| 6 | `secrets create` ×5 + `versions add` condicional + resolver versión | 5 secretos regionales | pendiente de confirmar |
+| 6 | `secrets create` ×6 + `versions add` condicional + resolver versión | 6 secretos regionales | pendiente de confirmar |
 | 7 | `storage buckets create` + binding | bucket privado | pendiente de confirmar |
 | 8 | `add-iam-policy-binding` (aiplatform, secretos, jobs) | IAM mínimo | gratis |
 | 9 | `run deploy taa-prod-api` (con `--max-instances=1`) | Cloud Run Service | pendiente de confirmar |
@@ -220,7 +220,7 @@ La salida completa, comando por comando, está en el informe de la fase.
 ~/.taa/secrets/google-oauth-credentials  # JSON de OAuth de Google Calendar (lo crea google_auth.py)
 ```
 
-**Cinco ficheros.** Un solo secreto sirve para `DATABASE_URL` y `DATABASE_SYNC_URL` (la DSN es la
+**Seis ficheros.** Un solo secreto sirve para `DATABASE_URL` y `DATABASE_SYNC_URL` (la DSN es la
 misma cadena, y `postgresql+psycopg` vale para el motor async y para Alembic). El quinto es el JSON
 de OAuth de Google Calendar: `client_id`, `client_secret`, `refresh_token`, `token_uri` y `scopes`.
 La primera versión de este documento pedía además un `checkpoint-url`: se eliminó porque no lo leía
@@ -559,7 +559,7 @@ gcloud storage rm --recursive gs://taa-prod-documents --project telegram-assista
 gcloud storage buckets delete gs://taa-prod-documents --project telegram-assistant-esteban
 for secret in taa-prod-telegram-bot-token-regional taa-prod-telegram-webhook-secret-regional \
               taa-prod-ollama-api-key-regional taa-prod-database-url-regional \
-              taa-prod-google-oauth-credentials-regional; do
+              taa-prod-google-oauth-credentials-regional \n              taa-prod-splittogether-agent-token-regional; do
   gcloud secrets delete "$secret" --project telegram-assistant-esteban --quiet
 done
 # Secretos legacy, si aún no se han retirado
@@ -593,7 +593,7 @@ gcloud projects remove-iam-policy-binding telegram-assistant-esteban \
   --role=roles/bigquery.dataViewer --project telegram-assistant-esteban
 for secret in taa-prod-telegram-bot-token-regional taa-prod-telegram-webhook-secret-regional \
               taa-prod-ollama-api-key-regional taa-prod-database-url-regional \
-              taa-prod-google-oauth-credentials-regional; do
+              taa-prod-google-oauth-credentials-regional \n              taa-prod-splittogether-agent-token-regional; do
   gcloud secrets remove-iam-policy-binding "$secret" \
     --member=serviceAccount:taa-prod-runtime@telegram-assistant-esteban.iam.gserviceaccount.com \
     --role=roles/secretmanager.secretAccessor --project telegram-assistant-esteban

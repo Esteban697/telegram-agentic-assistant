@@ -31,10 +31,14 @@ from app.api.health import router as health_router
 from app.api.telegram_webhook import RateLimiter
 from app.api.telegram_webhook import router as webhook_router
 from app.bot.handlers import TelegramHandlers
+from app.bot import messages
+from app.bot.split_preview import render_created as render_split_created
+from app.bot.split_preview import render_preview as render_split_preview
 from app.errors import AssistantError
 from app.bot.telegram_client import TelegramClient
 from app.config import Settings, load_settings
 from app.integrations.google_calendar import build_calendar_provider
+from app.integrations.splittogether import build_splittogether_client
 from app.llm.embeddings import build_embedding_provider
 from app.llm.ollama_client import OllamaChatClient
 from app.llm.protocols import ChatModel
@@ -44,6 +48,7 @@ from app.services.approvals import ApprovalService
 from app.services.billing import BillingService
 from app.services.conversation import ConversationService
 from app.services.document_ingestion import DocumentIngestion
+from app.services.split_flow import SplitFlow
 
 # Inline ingestion must leave room in the request for the reply itself.
 INGEST_BUDGET_FRACTION = 0.6
@@ -65,6 +70,8 @@ from app.tools.memory import specs as memory_specs
 from app.tools.registry import ToolRegistry
 from app.tools.restaurants import RestaurantTools
 from app.tools.restaurants import specs as restaurant_specs
+from app.tools.split import SplitTools
+from app.tools.split import specs as split_specs
 from app.tools.tasks import TaskTools
 from app.tools.tasks import specs as task_specs
 from app.tools.web_search import WebSearchTool
@@ -233,39 +240,6 @@ def create_app(
 
         registry: ToolRegistry | None = None
         approvals: ApprovalService | None = None
-        work_queue: WorkQueue | None = None
-        if (
-            active_database is not None
-            and memory_tools is not None
-            and task_tools is not None
-            and document_tools is not None
-        ):
-            registry = ToolRegistry(
-                [
-                    *memory_specs(memory_tools),
-                    *task_specs(task_tools),
-                    *web_specs(WebSearchTool(provider=web_provider)),
-                    *restaurant_specs(RestaurantTools()),
-                    *document_specs(document_tools),
-                    *billing_specs(BillingTool(service=BillingService(resolved))),
-                    *clock_specs(ClockTool(timezone=resolved.default_timezone)),
-                    *(
-                        calendar_specs(calendar_tools)
-                        if calendar_tools is not None
-                        else []
-                    ),
-                ],
-                sessions=active_database.sessions,
-                stale_seconds=resolved.stale_invocation_seconds,
-            )
-            approvals = ApprovalService(
-                sessions=active_database.sessions, ttl_minutes=resolved.approval_ttl_minutes
-            )
-            work_queue = WorkQueue(
-                sessions=active_database.sessions,
-                lease_seconds=resolved.dispatcher_lease_seconds,
-            )
-
         # --- model, transport, agent ----------------------------------------------------- #
         model: ChatModel = chat_model or OllamaChatClient(
             base_url=resolved.ollama_base_url,
@@ -292,6 +266,56 @@ def create_app(
                 max_retries=0,
             )
         app.state.vision_model = vision_client
+        work_queue: WorkQueue | None = None
+        split_client = None
+        split_tools: SplitTools | None = None
+        if (
+            active_database is not None
+            and memory_tools is not None
+            and task_tools is not None
+            and document_tools is not None
+        ):
+            split_client = build_splittogether_client(resolved)
+            if split_client is not None:
+                app.state.split_client = split_client
+                split_tools = SplitTools(
+                    flow=SplitFlow(
+                        split_client,
+                        chat=model,
+                        render=render_split_preview,
+                        vision=vision_client,
+                        vision_timeout=resolved.vision_timeout_seconds,
+                    ),
+                    render_question=lambda key, params: messages.render(key, **params),
+                    render_created=render_split_created,
+                )
+            registry = ToolRegistry(
+                [
+                    *memory_specs(memory_tools),
+                    *task_specs(task_tools),
+                    *web_specs(WebSearchTool(provider=web_provider)),
+                    *restaurant_specs(RestaurantTools()),
+                    *document_specs(document_tools),
+                    *billing_specs(BillingTool(service=BillingService(resolved))),
+                    *clock_specs(ClockTool(timezone=resolved.default_timezone)),
+                    *(
+                        calendar_specs(calendar_tools)
+                        if calendar_tools is not None
+                        else []
+                    ),
+                    *(split_specs(split_tools) if split_tools is not None else []),
+                ],
+                sessions=active_database.sessions,
+                stale_seconds=resolved.stale_invocation_seconds,
+            )
+            approvals = ApprovalService(
+                sessions=active_database.sessions, ttl_minutes=resolved.approval_ttl_minutes
+            )
+            work_queue = WorkQueue(
+                sessions=active_database.sessions,
+                lease_seconds=resolved.dispatcher_lease_seconds,
+            )
+
         telegram = telegram_client or TelegramClient(
             token=resolved.bot_token,
             base_url=resolved.telegram_api_base_url,
@@ -357,6 +381,7 @@ def create_app(
             document_tools=document_tools,
             vision_model=vision_client,
             billing_service=BillingService(resolved),
+            split_flow=split_tools.flow if split_tools is not None else None,
         )
 
         _logger.info(
@@ -379,6 +404,9 @@ def create_app(
                 await telegram.aclose()
             if web_provider is not None:
                 await web_provider.aclose()
+            split_client = getattr(app.state, "split_client", None)
+            if split_client is not None:
+                await split_client.aclose()
             if calendar_provider is not None:
                 await calendar_provider.aclose()
             if owns_checkpointer and getattr(app.state, "checkpointer", None) is not None:

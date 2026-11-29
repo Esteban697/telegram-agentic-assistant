@@ -96,6 +96,11 @@ class ToolSpec:
     risk_level: RiskLevel
     timeout_seconds: float = 30.0
     handler: ToolHandler | None = None
+    # Optional renderer for the approval prompt: it turns the *already validated* arguments into
+    # the text the user reads before pressing Approve. Tools that prepare a remote draft use it
+    # so the button carries the figures that were shown, not a UUID. Returning ``None`` falls
+    # back to the generic argument dump.
+    preview: Callable[[dict[str, Any]], str | None] | None = None
 
     @property
     def requires_approval(self) -> bool:

@@ -252,6 +252,104 @@ class CalendarEventChanged(GoogleError):
     message_key = "error.calendar_event_changed"
 
 
+# --------------------------------------------------------------------------- #
+# SplitTogether (expense agent API)
+# --------------------------------------------------------------------------- #
+class IntentUnreadable(AssistantError):
+    """The model did not return a parseable expense intent; ask the user to restate it."""
+
+    code = "intent_unreadable"
+    message_key = "error.intent_unreadable"
+
+
+class ReceiptUnreadable(AssistantError):
+    """The image did not yield a receipt the assistant can trust.
+
+    Raised for "not a receipt", an unparseable reply, or an amount in the wrong unit; the caller
+    asks for a clearer photo or for the total to be typed.
+    """
+
+    code = "receipt_unreadable"
+    message_key = "error.receipt_unreadable"
+
+
+class SplitTogetherError(AssistantError):
+    """Base class for the SplitTogether agent API.
+
+    ``api_code`` and ``request_id`` are carried through from the error envelope: the API's own
+    codes (`DRAFT_EXPIRED`, `TELEGRAM_NOT_LINKED`, …) are what a support conversation needs, and
+    the request id is how the SplitTogether logs can be found from this side.
+    """
+
+    code = "split_error"
+    message_key = "error.split_unavailable"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        api_code: str | None = None,
+        request_id: str | None = None,
+        details: list[object] | None = None,
+        status: int | None = None,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(message, **kwargs)
+        self.api_code = api_code
+        self.request_id = request_id
+        self.details = details or []
+        self.status = status
+
+
+class SplitTogetherNotLinked(SplitTogetherError):
+    """The Telegram id has no linked SplitTogether account yet (403 TELEGRAM_NOT_LINKED)."""
+
+    code = "split_not_linked"
+    message_key = "error.split_not_linked"
+
+
+class SplitTogetherAuthError(SplitTogetherError):
+    """The service token was rejected (401). A deployment problem, not a user one."""
+
+    code = "split_auth"
+    message_key = "error.split_auth"
+
+
+class SplitTogetherValidation(SplitTogetherError):
+    """422 VALIDATION_ERROR; ``details`` names the offending field and reason."""
+
+    code = "split_validation"
+    message_key = "error.split_validation"
+
+
+class SplitTogetherConflict(SplitTogetherError):
+    """409: the draft is expired, cancelled, or its group changed under it."""
+
+    code = "split_conflict"
+    message_key = "error.split_conflict"
+
+
+class SplitTogetherNotFound(SplitTogetherError):
+    """404: an unknown draft, group or link token."""
+
+    code = "split_not_found"
+    message_key = "error.split_not_found"
+
+
+class SplitTogetherTimeout(SplitTogetherError):
+    """The API did not answer in time. Confirmation is safe to retry (the API is idempotent)."""
+
+    code = "split_timeout"
+    message_key = "error.timeout"
+
+
+class SplitTogetherUnavailable(SplitTogetherError):
+    """Transport failure or 5xx."""
+
+    code = "split_unavailable"
+    message_key = "error.split_unavailable"
+
+
 __all__ = [
     "AssistantError",
     "BudgetExceeded",
@@ -267,12 +365,22 @@ __all__ = [
     "GoogleRateLimited",
     "GoogleTimeout",
     "GoogleUnavailable",
+    "IntentUnreadable",
     "InvalidArguments",
     "OllamaBadResponse",
     "OllamaError",
     "OllamaRateLimited",
     "OllamaTimeout",
     "OllamaUnavailable",
+    "ReceiptUnreadable",
+    "SplitTogetherAuthError",
+    "SplitTogetherConflict",
+    "SplitTogetherError",
+    "SplitTogetherNotFound",
+    "SplitTogetherNotLinked",
+    "SplitTogetherTimeout",
+    "SplitTogetherUnavailable",
+    "SplitTogetherValidation",
     "OllamaUnsupportedModel",
     "RateLimited",
     "TelegramApiError",

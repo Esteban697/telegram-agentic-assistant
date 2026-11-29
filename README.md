@@ -46,6 +46,10 @@ informe final están en [`docs/`](docs/).
   principales servicios del proyecto, el total de la cuenta y el mes en curso, una vez activada
   la exportación de facturación a BigQuery. Además hay un presupuesto de 5 EUR/mes con avisos al
   50/80/100%.
+- **Gastos compartidos.** Envía la foto de un ticket con «apunta este gasto, a partes iguales
+  con Marta» y el asistente prepara el gasto en **SplitTogether**: lee el recibo, resuelve grupo,
+  pagador y participantes, y muestra las partes tal y como las calcula SplitTogether. Solo se
+  crea cuando pulsas **Aprobar**.
 - **Resumen de la mañana.** A las 07:30 el asistente escribe primero: agenda del día, recordatorios
   pendientes, tiempo y gasto de ayer. Cada sección degrada por su cuenta, así que un fallo del
   calendario o del tiempo no deja el mensaje vacío.
@@ -310,6 +314,7 @@ sin consumidor.
 | Visión | `VISION_MODEL` (Ollama Cloud), `MAX_IMAGE_MB`, `VISION_TIMEOUT_SECONDS` |
 | Informe de gastos | `BILLING_EXPORT_PROJECT`, `BILLING_EXPORT_DATASET`, `BILLING_EXPORT_TABLE`, `BILLING_REPORT_DAYS` |
 | Búsqueda web | `WEB_SEARCH_PROVIDER`, `WEB_SEARCH_BASE_URL`, `WEB_SEARCH_MAX_RESULTS`, `WEB_SEARCH_TIMEOUT_SECONDS`, `WEB_SEARCH_MAX_CONTENT_CHARS`, `WEB_SEARCH_MAX_TOTAL_CHARS` |
+| Gastos compartidos | `SPLITTOGETHER_ENABLED`, `SPLITTOGETHER_API_BASE_URL`, `SPLITTOGETHER_AGENT_TOKEN`, `SPLITTOGETHER_TIMEOUT_SECONDS`, `SPLITTOGETHER_CONTEXT_CACHE_SECONDS` |
 | Calendario | `GOOGLE_CALENDAR_ENABLED`, `GOOGLE_CALENDAR_ID`, `GOOGLE_OAUTH_CREDENTIALS`, `GOOGLE_CALENDAR_TIMEOUT_SECONDS`, `GOOGLE_CALENDAR_MAX_RESULTS`, `GOOGLE_CALENDAR_MAX_RANGE_DAYS`, `GOOGLE_CALENDAR_MAX_ATTENDEES`, `GOOGLE_CALENDAR_WORKDAY_START_HOUR`, `GOOGLE_CALENDAR_WORKDAY_END_HOUR`, `GOOGLE_CALENDAR_DEFAULT_DURATION_MINUTES` |
 | Persistencia | `STORE_BACKEND`, `DATABASE_URL`, `DATABASE_SYNC_URL`, `DB_POOL_SIZE`, `CHECKPOINTER_POOL_SIZE`, `MIGRATIONS_AUTORUN`, `DEFAULT_TIMEZONE` |
 | Embeddings y documentos | `EMBED_PROVIDER`, `EMBED_MODEL`, `EMBED_DIM`, `EMBED_TIMEOUT_SECONDS`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_REGION`, `GCS_BUCKET`, `MAX_UPLOAD_MB`, `MAX_PDF_PAGES`, `MAX_INGEST_SECONDS`, `INGEST_INLINE_BUDGET_SECONDS`, `DOCUMENT_JOB_BATCH_SIZE`, `RAG_*` |
@@ -506,6 +511,29 @@ Dos reglas que se comprueban con pruebas, no por convención:
 
 ### Resumen de la mañana
 
+
+### Gastos compartidos (SplitTogether)
+
+Splitwise cerró su API al plan gratuito (la clave exige Pro), así que el asistente habla con
+**SplitTogether**, el proyecto propio de gastos compartidos. El enlace de cuenta es un paso único:
+
+1. En la app de SplitTogether, **Ajustes → Conectar Telegram**, y copia el código (caduca en 10
+   minutos y es de un solo uso).
+2. Envíale el código al asistente: se vincula tu id de Telegram con tu cuenta.
+3. Envía una foto del ticket y una instrucción en el pie: *"apunta este gasto, a partes iguales
+   entre Esteban y Marta"*. También funciona sin foto: *"apunta 43,20 de cena en Puchitos, pagué yo,
+   entre los dos"*.
+
+Qué hace y qué no:
+
+- **El asistente no calcula las partes.** Crea un borrador en SplitTogether y muestra las
+  asignaciones que devuelve su API; las cuentas las hace el servidor.
+- **Nada se crea sin aprobación.** El botón lleva enlazado el borrador y un resumen de las cifras
+  mostradas: si el borrador cambió, la aprobación se rechaza.
+- **Pregunta en lugar de adivinar** cuando el grupo, el importe, la moneda o un participante no
+  están claros; nunca convierte moneda ni reparte por productos.
+- El recibo no se guarda: solo viajan el importe, la descripción y las partes.
+
 - **Job diario:** `taa-prod-job-morning` se ejecuta a las **07:30 Europe/Madrid** y envía un único
   mensaje con cuatro secciones independientes: la agenda del día, los recordatorios que aún no han
   saltado, el tiempo (Open-Meteo, sin clave ni cuenta) y el gasto del asistente de ayer.
@@ -520,7 +548,7 @@ Dos reglas que se comprueban con pruebas, no por convención:
 **Estado desplegado:** servicio `taa-prod-api` en Cloud Run
 (`https://taa-prod-api-hzlxaxcstq-ew.a.run.app`, escala a cero, `max-instances=1`), el dispatcher
 `taa-prod-job-dispatcher`, los jobs diarios `taa-prod-job-billing` y `taa-prod-job-morning`, tres
-schedulers habilitados, cinco secretos regionales con versión fijada y el webhook registrado.
+schedulers habilitados, seis secretos regionales con versión fijada y el webhook registrado.
 Base de datos en Supabase (PostgreSQL 17.11 + pgvector 0.8.2), embeddings en Vertex AI y
 **Google Calendar activo** con OAuth (`calendar.events` + `calendar.events.freebusy`) y el
 calendario `primary`. El script limpia cualquier pin de tráfico que haya dejado una reversión y

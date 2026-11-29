@@ -351,6 +351,7 @@ class ChatAgent:
                         validator=lambda raw, model=spec.args_model: validate_args(
                             model, raw
                         ).model_dump(mode="json"),
+                        preview_text=(spec.preview(arguments) if spec.preview else None),
                     )
                 except AssistantError as exc:
                     # A malformed model call is a tool error the model can correct, not an

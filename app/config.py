@@ -131,6 +131,19 @@ class Settings(BaseSettings):
     google_calendar_workday_end_hour: int = Field(default=18, ge=1, le=24)
     google_calendar_default_duration_minutes: int = Field(default=60, ge=1, le=1440)
 
+    # --- SplitTogether (expense agent) -------------------------------------- #
+    # Disabled by default: without the service token the split tools are not registered at all.
+    # The token is the same `AGENT_SERVICE_TOKEN` the SplitTogether backend verifies; it is a
+    # service credential, never a user one, and `X-Telegram-User-Id` travels with each request so
+    # the API resolves the linked account server-side.
+    splittogether_enabled: bool = False
+    splittogether_api_base_url: str = "https://split-together-app.web.app/api/v1"
+    splittogether_agent_token: SecretStr = SecretStr("")
+    splittogether_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Short cache for `/agent/context`: groups change rarely and the draft flow reads it twice
+    # (resolution, then preview). 0 disables caching.
+    splittogether_context_cache_seconds: int = Field(default=180, ge=0, le=3600)
+
     # --- Budget and limits ------------------------------------------------- #
     request_budget_seconds: float = Field(default=45.0, gt=0)
     rate_limit_per_minute: int = Field(default=20, gt=0)
@@ -374,8 +387,23 @@ class Settings(BaseSettings):
                     "GOOGLE_CALENDAR_WORKDAY_END_HOUR"
                 )
 
-        if self.morning_brief_enabled:
-            # A wrong coordinate is not an error the job can recover from: it would silently
+        if self.splittogether_enabled:
+            if not self.splittogether_api_base_url.startswith(("https://", "http://")):
+                found.append("SPLITTOGETHER_API_BASE_URL must be an absolute http(s) URL")
+            elif self.app_env != "development" and not self.splittogether_api_base_url.startswith(
+                "https://"
+            ):
+                found.append(
+                    "SPLITTOGETHER_API_BASE_URL must use https:// outside development "
+                    f"(got {self.splittogether_api_base_url!r})"
+                )
+            if not self.splittogether_agent_token.get_secret_value():
+                found.append(
+                    "SPLITTOGETHER_ENABLED=true requires SPLITTOGETHER_AGENT_TOKEN "
+                    "(the service token the SplitTogether backend verifies)"
+                )
+
+        if self.morning_brief_enabled:            # A wrong coordinate is not an error the job can recover from: it would silently
             # report the weather of the ocean. Refuse at startup instead.
             if not -90.0 <= self.morning_brief_latitude <= 90.0:
                 found.append(
