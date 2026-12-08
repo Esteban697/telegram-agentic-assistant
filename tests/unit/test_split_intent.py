@@ -82,6 +82,19 @@ def _resolve(intent: ParsedIntent, *, receipt=None, context=None):  # noqa: ANN0
     )
 
 
+def test_null_lists_from_the_model_mean_empty_not_malformed() -> None:
+    intent = ParsedIntent.model_validate(
+        {
+            "description": "Cena",
+            "amount_minor": 1000,
+            "split": {"method": "equal", "participants": None, "exclude": None, "allocations": None},
+        }
+    )
+
+    assert intent.split is not None
+    assert intent.split.participants == [] and intent.split.allocations == []
+
+
 def test_no_participants_means_the_whole_group_and_the_preview_says_so() -> None:
     resolved = _resolve(ParsedIntent(description="Cena", amount_minor=3000))
 

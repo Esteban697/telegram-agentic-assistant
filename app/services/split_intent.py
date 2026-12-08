@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date as DateAlias
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.errors import IntentUnreadable
 from app.integrations.splittogether import AgentContext, AgentGroup
@@ -71,6 +71,9 @@ Schema:
 
 Rules:
 - Use names exactly as they appear in the context. Never invent a group or a member.
+- Set "group" ONLY when the user named the group. If they did not, use null even when the
+  people they mention belong to one group: which group a shared expense lands in decides who
+  sees it, so the assistant must ask instead of inferring it.
 - "I paid", "pagué yo" -> payer "me".
 - "everyone except Pedro" -> participants ["everyone"], exclude ["Pedro"].
 - Do not do arithmetic: copy amounts the user said; never divide or sum.
@@ -91,6 +94,13 @@ class IntentSplit(BaseModel):
     participants: list[str] = Field(default_factory=list)
     exclude: list[str] = Field(default_factory=list)
     allocations: list[IntentAllocation] = Field(default_factory=list)
+
+    @field_validator("participants", "exclude", "allocations", mode="before")
+    @classmethod
+    def _null_means_empty(cls, value: object) -> object:
+        # Models routinely write ``null`` for a field they are not using; that is "none of
+        # these", not a malformed intent, and refusing it turned a usable reply into an error.
+        return [] if value is None else value
 
 
 class ParsedIntent(BaseModel):
