@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Assistant</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0 auto;
+    max-width: 44rem;
+    padding: 3rem 1rem 4rem;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1b1b1f;
+    background: #fff;
+  }
+  h1 { font-size: 1.7rem; margin: 0 0 .25rem; }
+  .sub { margin: 0 0 2rem; color: #5b5b66; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
+  ul { padding-left: 1.25rem; }
+  li { margin: .3rem 0; }
+  a { color: #0b57d0; }
+  footer { margin-top: 3rem; font-size: .9rem; color: #5b5b66; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #e4e4e9; background: #16161a; }
+    .sub, footer { color: #a0a0ab; }
+    a { color: #8ab4f8; }
+  }
+</style>
+</head>
+<body>
+<h1>Telegram Assistant</h1>
+<p class="sub">A personal assistant bot for a single user, operated over Telegram.</p>
+
+<p>
+  Telegram Assistant is a private application. It is not offered to the public and has no
+  sign-up: only the owner's Telegram account is authorised to talk to it. It answers in chat and
+  can look up and update the owner's own calendar, keep reminders and tasks, read the owner's
+  documents, and search the web.
+</p>
+
+<h2>What it does</h2>
+<ul>
+  <li>Reads, creates, updates and deletes events on the owner's configured Google Calendar.</li>
+  <li>Stores reminders, preferences and documents the owner sends it, and searches them later.</li>
+  <li>Sends a morning brief with the day's agenda, weather and reminders.</li>
+  <li>Prepares reservations and similar external actions for the owner's explicit approval; it
+      never completes one on its own.</li>
+</ul>
+
+<h2>Data and permissions</h2>
+<p>
+  How data is handled is described in the
+  <a href="./privacy.html">privacy policy</a>. Google Calendar access is limited to the
+  <code>calendar.events</code> and <code>calendar.events.freebusy</code> scopes on the one
+  calendar the owner configures. The app requests no access to sharing settings or to any other
+  calendar.
+</p>
+
+<footer>
+  <p>Contact: <a href="mailto:estebanjavierst@gmail.com">estebanjavierst@gmail.com</a></p>
+  <p>Source: <a href="https://github.com/Esteban697/telegram-agentic-assistant">github.com/Esteban697/telegram-agentic-assistant</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Telegram Assistant</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0 auto;
+    max-width: 44rem;
+    padding: 3rem 1rem 4rem;
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1b1b1f;
+    background: #fff;
+  }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  .updated { margin: 0 0 2rem; color: #5b5b66; font-size: .9rem; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
+  ul { padding-left: 1.25rem; }
+  li { margin: .35rem 0; }
+  code { font-size: .9em; }
+  a { color: #0b57d0; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #e4e4e9; background: #16161a; }
+    .updated { color: #a0a0ab; }
+    a { color: #8ab4f8; }
+  }
+</style>
+</head>
+<body>
+<h1>Privacy policy — Telegram Assistant</h1>
+<p class="updated">Last updated: 18 December 2026</p>
+
+<p>
+  Telegram Assistant is a personal application with exactly one authorised user: its owner.
+  The owner is also the operator of the application. There is no sign-up, no other account can
+  use it, and no data is collected from anyone else.
+</p>
+
+<h2>Google user data</h2>
+<ul>
+  <li>The application requests two Google OAuth scopes:
+      <code>https://www.googleapis.com/auth/calendar.events</code> and
+      <code>https://www.googleapis.com/auth/calendar.events.freebusy</code>.</li>
+  <li>With these scopes it reads events on the single calendar the owner configures (default:
+      <em>primary</em>) and creates, updates or deletes events on that calendar when the owner
+      asks it to.</li>
+  <li>It does not request access to sharing settings, calendar settings, contacts, Gmail, Drive,
+      or any other Google service, and it does not read any calendar other than the configured
+      one.</li>
+  <li>Google access tokens are kept in memory only, refreshed shortly before they expire, and
+      never written to logs. The long-lived refresh token is stored in Google Cloud Secret
+      Manager and is readable only by the application's runtime service account.</li>
+  <li>Google user data is never sold, rented, transferred or disclosed to third parties, and is
+      not used for advertising or to train models.</li>
+</ul>
+
+<h2>Other data the application stores</h2>
+<ul>
+  <li>the owner's Telegram user id and chat id, and the text of messages sent to the bot (kept as
+      an audit transcript);</li>
+  <li>preferences, reminders, tasks and their delivery history;</li>
+  <li>documents the owner uploads, the text extracted from them, vector embeddings of that text,
+      and the original files;</li>
+  <li>approval records and a ledger of which tool was invoked, when, and with which arguments;</li>
+  <li>conversation checkpoints used to keep context between messages.</li>
+</ul>
+
+<h2>Where it is stored</h2>
+<ul>
+  <li>Google Cloud Run and Cloud Storage, region <code>europe-west1</code> (EU).</li>
+  <li>A PostgreSQL database hosted by Supabase.</li>
+</ul>
+
+<h2>Third-party processors</h2>
+<ul>
+  <li><strong>Telegram</strong> — message delivery.</li>
+  <li><strong>Google Cloud (Vertex AI)</strong> — embeddings for document search.</li>
+  <li><strong>Ollama Cloud</strong> — the language model that composes replies and performs web
+      searches on the owner's behalf.</li>
+  <li><strong>Open-Meteo</strong> — weather for the morning brief (location and date only).</li>
+</ul>
+<p>
+  Only the minimum needed for each request is sent to these providers. No provider is given
+  access to the Google account beyond the data the application forwards for a single request.
+</p>
+
+<h2>Retention and deletion</h2>
+<ul>
+  <li>There is no automatic purge. Data is kept until the owner deletes it.</li>
+  <li>The owner can delete a stored preference with <code>/forget &lt;key&gt;</code>, delete all of
+      them with <code>/forget all confirm</code>, and request document deletion from the bot;
+      deletion of a document is staged and verified, and a partial failure is recorded and can be
+      retried.</li>
+  <li>Revoking the application's access from the Google account stops all further calendar
+      access immediately. The refresh token is then useless and is replaced only by a new
+      manual authorisation.</li>
+</ul>
+
+<h2>Security</h2>
+<ul>
+  <li>All secrets live in Google Cloud Secret Manager; none are present in the container image
+      or the source repository.</li>
+  <li>Logs exclude message content, document text and tokens by default.</li>
+  <li>The webhook accepts only requests carrying the expected secret token, from the allow-listed
+      user.</li>
+</ul>
+
+<h2>Contact</h2>
+<p>
+  Questions about this policy: <a href="mailto:estebanjavierst@gmail.com">estebanjavierst@gmail.com</a>
+</p>
+</body>
+</html>
