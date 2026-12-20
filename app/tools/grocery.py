@@ -169,6 +169,9 @@ class GroceryTools:
                 "message": data.get("message"),
                 "items": data.get("items"),
                 "counts": data.get("counts"),
+                # DOMIQ reports a repeat check-off as success rather than an error; the flag lets
+                # the model say "ya estaba" instead of implying something changed.
+                "already_purchased": bool(data.get("already_purchased")),
             }
         )
 
@@ -187,7 +190,9 @@ def specs(tools: GroceryTools) -> list[ToolSpec]:
                 "needs_clarification, ask which candidate the user means. On the next message, "
                 "call again with the unit token appended to the name — '<name> pack' — using the "
                 "token itself, not a translation of the user's word, because tool results do not "
-                "survive between turns and item_id is only available in the same turn. "
+                "survive between turns and item_id is only available in the same turn. If the "
+                "result has already_purchased: true, say it was already checked off — do not "
+                "claim it changed now. "
                 "Errors: domiq_unmapped "
                 "means this Telegram account is not linked to a household member — ask the "
                 "household admin to link it; domiq_not_found means nothing on the list matches; "
