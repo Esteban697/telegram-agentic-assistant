@@ -350,6 +350,93 @@ class SplitTogetherUnavailable(SplitTogetherError):
     message_key = "error.split_unavailable"
 
 
+# --------------------------------------------------------------------------- #
+# DOMIQ (shared grocery list)
+# --------------------------------------------------------------------------- #
+class DomIQError(AssistantError):
+    """Base class for the DOMIQ grocery API.
+
+    ``api_code`` and ``request_id`` are carried through from the error envelope: DOMIQ's own
+    codes (`TELEGRAM_SENDER_UNMAPPED`, `AMBIGUOUS_ITEM`, …) are what a support conversation
+    needs, and the request id is how its logs can be found from this side.
+    """
+
+    code = "domiq_error"
+    message_key = "error.domiq_unavailable"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        api_code: str | None = None,
+        request_id: str | None = None,
+        details: list[object] | None = None,
+        status: int | None = None,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(message, **kwargs)
+        self.api_code = api_code
+        self.request_id = request_id
+        self.details = details or []
+        self.status = status
+
+
+class DomIQUnmappedSender(DomIQError):
+    """403 TELEGRAM_SENDER_UNMAPPED: this Telegram account has no household member linked."""
+
+    code = "domiq_unmapped"
+    message_key = "error.domiq_unmapped"
+
+
+class DomIQAmbiguous(DomIQError):
+    """409 AMBIGUOUS_ITEM: several list items match; the caller must ask which one."""
+
+    code = "domiq_ambiguous"
+    message_key = "error.domiq_ambiguous"
+
+
+class DomIQNotFound(DomIQError):
+    """404 ITEM_NOT_FOUND: nothing on the active list matches."""
+
+    code = "domiq_not_found"
+    message_key = "error.domiq_not_found"
+
+
+class DomIQValidation(DomIQError):
+    """422 VALIDATION_ERROR; ``details`` names the offending field and reason."""
+
+    code = "domiq_validation"
+    message_key = "error.domiq_validation"
+
+
+class DomIQConflict(DomIQError):
+    """409 other than AMBIGUOUS_ITEM: idempotency replay in progress or a mismatched key."""
+
+    code = "domiq_conflict"
+    message_key = "error.domiq_conflict"
+
+
+class DomIQAuth(DomIQError):
+    """401: signature, timestamp skew or replay. A deployment bug, not a user one."""
+
+    code = "domiq_auth"
+    message_key = "error.domiq_auth"
+
+
+class DomIQTimeout(DomIQError):
+    """The API did not answer in time. Execution is safe to retry with the same key."""
+
+    code = "domiq_timeout"
+    message_key = "error.timeout"
+
+
+class DomIQUnavailable(DomIQError):
+    """Transport failure, 5xx or an undocumented response shape."""
+
+    code = "domiq_unavailable"
+    message_key = "error.domiq_unavailable"
+
+
 __all__ = [
     "AssistantError",
     "BudgetExceeded",
@@ -357,6 +444,15 @@ __all__ = [
     "CalendarEventNotFound",
     "CapabilityUnavailable",
     "ConfigError",
+    "DomIQAmbiguous",
+    "DomIQAuth",
+    "DomIQConflict",
+    "DomIQError",
+    "DomIQNotFound",
+    "DomIQTimeout",
+    "DomIQUnavailable",
+    "DomIQUnmappedSender",
+    "DomIQValidation",
     "GoogleAuthError",
     "GoogleBadRequest",
     "GoogleBadResponse",

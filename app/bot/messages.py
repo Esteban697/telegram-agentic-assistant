@@ -294,6 +294,30 @@ CATALOGUE: Final[dict[str, str]] = {
     "error.split_not_found": (
         "No encuentro ese borrador de gasto en SplitTogether. Preparo uno nuevo si quieres."
     ),
+    "error.domiq_unavailable": (
+        "No puedo contactar con la lista compartida ahora mismo. Inténtalo de nuevo en un momento."
+    ),
+    "error.domiq_unmapped": (
+        "Esta cuenta de Telegram no está vinculada a ningún miembro del hogar en DOMIQ. Pídele "
+        "al administrador del hogar que la vincule."
+    ),
+    "error.domiq_ambiguous": (
+        "Hay varios artículos de la lista que encajan: {detail}. Dime cuál y lo hago."
+    ),
+    "error.domiq_not_found": "No encuentro ese artículo en la lista de la compra.",
+    "error.domiq_validation": (
+        "DOMIQ ha rechazado el comando: {detail}. Dímelo con otras palabras y lo intento otra vez."
+    ),
+    "error.domiq_conflict": (
+        "Ese comando se estaba aplicando o ya se aplicó con otros datos. Prueba otra vez."
+    ),
+    "error.domiq_auth": (
+        "DOMIQ ha rechazado las credenciales del asistente. Hay que revisar el despliegue; no es "
+        "algo que puedas arreglar desde el chat."
+    ),
+    "error.domiq_invalid_intent": (
+        "No he podido preparar ese comando de la lista. Dímelo otra vez con otras palabras."
+    ),
     "error.not_available": (
         "El comando {command} todavía no está disponible. Llegará en una fase posterior."
     ),

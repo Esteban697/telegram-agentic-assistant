@@ -38,6 +38,7 @@ from app.errors import AssistantError
 from app.bot.telegram_client import TelegramClient
 from app.config import Settings, load_settings
 from app.integrations.google_calendar import build_calendar_provider
+from app.integrations.domiq import build_domiq_client
 from app.integrations.splittogether import build_splittogether_client
 from app.llm.embeddings import build_embedding_provider
 from app.llm.ollama_client import OllamaChatClient
@@ -70,6 +71,8 @@ from app.tools.memory import specs as memory_specs
 from app.tools.registry import ToolRegistry
 from app.tools.restaurants import RestaurantTools
 from app.tools.restaurants import specs as restaurant_specs
+from app.tools.grocery import GroceryTools
+from app.tools.grocery import specs as grocery_specs
 from app.tools.split import SplitTools
 from app.tools.split import specs as split_specs
 from app.tools.tasks import TaskTools
@@ -289,6 +292,11 @@ def create_app(
                     render_question=lambda key, params: messages.render(key, **params),
                     render_created=render_split_created,
                 )
+            domiq_client = build_domiq_client(resolved)
+            grocery_tools: GroceryTools | None = None
+            if domiq_client is not None:
+                app.state.domiq_client = domiq_client
+                grocery_tools = GroceryTools(client=domiq_client)
             registry = ToolRegistry(
                 [
                     *memory_specs(memory_tools),
@@ -304,6 +312,7 @@ def create_app(
                         else []
                     ),
                     *(split_specs(split_tools) if split_tools is not None else []),
+                    *(grocery_specs(grocery_tools) if grocery_tools is not None else []),
                 ],
                 sessions=active_database.sessions,
                 stale_seconds=resolved.stale_invocation_seconds,

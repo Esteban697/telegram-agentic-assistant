@@ -144,6 +144,16 @@ class Settings(BaseSettings):
     # (resolution, then preview). 0 disables caching.
     splittogether_context_cache_seconds: int = Field(default=180, ge=0, le=3600)
 
+    # --- DOMIQ (shared grocery list) --------------------------------------- #
+    # Disabled by default: without the shared secret the grocery tools are not registered at all.
+    # The secret is the same `TELEGRAM_SHARED_SECRET` the DOMIQ API verifies. Each request is
+    # HMAC-signed and carries only the numeric Telegram id, which DOMIQ maps to a household
+    # member server-side; no app user id or email ever travels from here.
+    domiq_enabled: bool = False
+    domiq_api_base_url: str = "http://127.0.0.1:8000"
+    domiq_shared_secret: SecretStr = SecretStr("")
+    domiq_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+
     # --- Budget and limits ------------------------------------------------- #
     request_budget_seconds: float = Field(default=45.0, gt=0)
     rate_limit_per_minute: int = Field(default=20, gt=0)
@@ -401,6 +411,22 @@ class Settings(BaseSettings):
                 found.append(
                     "SPLITTOGETHER_ENABLED=true requires SPLITTOGETHER_AGENT_TOKEN "
                     "(the service token the SplitTogether backend verifies)"
+                )
+
+        if self.domiq_enabled:
+            if not self.domiq_api_base_url.startswith(("https://", "http://")):
+                found.append("DOMIQ_API_BASE_URL must be an absolute http(s) URL")
+            elif self.app_env != "development" and not self.domiq_api_base_url.startswith(
+                "https://"
+            ):
+                found.append(
+                    "DOMIQ_API_BASE_URL must use https:// outside development "
+                    f"(got {self.domiq_api_base_url!r})"
+                )
+            if not self.domiq_shared_secret.get_secret_value():
+                found.append(
+                    "DOMIQ_ENABLED=true requires DOMIQ_SHARED_SECRET "
+                    "(the HMAC secret the DOMIQ API verifies)"
                 )
 
         if self.morning_brief_enabled:            # A wrong coordinate is not an error the job can recover from: it would silently

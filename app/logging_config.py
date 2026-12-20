@@ -100,6 +100,17 @@ def set_request_context(
         _conversation_id.set(conversation_id)
 
 
+def current_update_id() -> int | None:
+    """Read the Telegram ``update_id`` of the request being served.
+
+    DOMIQ's execute endpoint is idempotent per ``Idempotency-Key``. Deriving the key from the
+    update id means a Telegram retry of the same message replays the stored result instead of
+    adding the item twice.
+    """
+
+    return _update_id.get()
+
+
 def clear_request_context() -> None:
     """Reset the per-request log context. Called in a ``finally`` block."""
 
@@ -279,6 +290,7 @@ __all__ = [
     "JsonFormatter",
     "clear_request_context",
     "configure_logging",
+    "current_update_id",
     "redact",
     "scrub_text",
     "set_request_context",
