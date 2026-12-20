@@ -178,7 +178,9 @@ async def test_an_unlinked_sender_is_a_typed_failure_with_its_message_key() -> N
     assert result.message_key == "error.domiq_unmapped"
 
 
-async def test_ambiguity_carries_the_candidates_into_the_detail() -> None:
+async def test_ambiguity_comes_back_as_data_the_model_can_ask_about() -> None:
+    """A failure carries only its error code to the model, so candidates must be a success."""
+
     error = DomIQAmbiguous("ambiguous", details=[{"id": "itm_1"}, {"id": "itm_2"}])
     client = FakeClient(error=error)
     tools = GroceryTools(client=client)  # type: ignore[arg-type]
@@ -187,9 +189,9 @@ async def test_ambiguity_carries_the_candidates_into_the_detail() -> None:
         user_id=1, args=ExecuteArgs(intent={"type": "remove", "name": "Coffee"})
     )
 
-    assert result.ok is False
-    assert result.error_code == "domiq_ambiguous"
-    assert "itm_1" in result.detail
+    assert result.ok is True
+    assert result.data["needs_clarification"] is True
+    assert [item["id"] for item in result.data["candidates"]] == ["itm_1", "itm_2"]
 
 
 # --------------------------------------------------------------------------- #
@@ -205,9 +207,29 @@ def test_specs_declare_the_agreed_risk_levels_and_no_approval_tap() -> None:
     assert all(not spec.requires_approval for spec in declared.values())
 
 
-def test_the_execute_description_warns_against_editing_the_intent() -> None:
+def test_execute_is_registered_first_as_the_primary_tool() -> None:
+    client = FakeClient()
+    ordered = [spec.name for spec in specs(GroceryTools(client=client))]  # type: ignore[arg-type]
+    assert ordered[0] == "execute_grocery_intent"
+
+
+def test_the_execute_description_asks_for_a_built_intent_and_a_spanish_reply() -> None:
     client = FakeClient()
     declared = {spec.name: spec for spec in specs(GroceryTools(client=client))}  # type: ignore[arg-type]
 
-    assert "unchanged" in declared["execute_grocery_intent"].description
-    assert "Spanish" in declared["execute_grocery_intent"].description
+    description = declared["execute_grocery_intent"].description
+    assert "build the intent yourself" in description
+    assert "Spanish" in description
+    assert "without asking for confirmation" in description
+    # The intent schema must warn against inventing quantities, since the model now writes it.
+    field = declared["execute_grocery_intent"].args_model.model_fields["intent"]
+    assert "never invent" in (field.description or "")
+
+
+def test_preview_warns_that_its_parser_is_english_only() -> None:
+    client = FakeClient()
+    declared = {spec.name: spec for spec in specs(GroceryTools(client=client))}  # type: ignore[arg-type]
+
+    description = declared["preview_grocery_command"].description
+    assert "Optional" in description
+    assert "not Spanish" in description

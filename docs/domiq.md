@@ -21,17 +21,26 @@ Telegram ──► asistente (estado de conversación) ──HTTPS+HMAC──►
 
 ## Flujo
 
-1. El usuario escribe una frase (`añade dos leches de avena y café`).
-2. `preview_grocery_command` la envía al `preview`: no escribe nada y devuelve el `intent`.
-3. Si `needs_clarification` es `false`, `execute_grocery_intent` envía **ese mismo intent** con
-   `Idempotency-Key: tg:<update_id>`. Si es `true`, el asistente pregunta cuál de los candidatos
-   y no ejecuta.
-4. La respuesta se compone en español a partir de `action`, `items` y `counts`; el `message` de
+1. El usuario escribe una frase normal, en español: `añade dos leches de avena y café`.
+2. El modelo interpreta la frase y **construye él mismo el intent** (el contrato lo permite,
+   §10) con las cantidades y unidades que el usuario dijo; después llama a
+   `execute_grocery_intent` en el mismo turno. DOMIQ revalida todo y sigue siendo la autoridad.
+3. Las altas se aplican al momento, sin turno de confirmación: es lo que pide la especificación
+   del producto. El libro de herramientas registra la escritura.
+4. Si la respuesta trae `needs_clarification` (un `409 AMBIGUOUS_ITEM`), el asistente pregunta
+   cuál de los candidatos es y, con el siguiente mensaje, reintenta con su `item_id`. Así los
+   candidatos llegan al modelo como datos; un fallo sólo le daría el código de error.
+5. La respuesta se compone en español a partir de `action`, `items` y `counts`; el `message` de
    la API viene en inglés y no se reenvía tal cual.
 
-Sin tope de aprobación: la especificación del producto exige que un alta se aplique al momento.
-La escritura queda auditada en el libro de herramientas. Cambiar el nivel a `EXTERNAL` en
-`app/tools/grocery.py` añadiría el botón de aprobación.
+**Por qué el modelo construye el intent y no `preview`:** el parser determinista de DOMIQ
+entiende frases de comando en inglés (`add two oat milks and coffee`); con una frase en español
+devuelve **un único artículo cuyo nombre es la frase entera**. Verificado contra la API local el
+2026-12-20. `preview_grocery_command` sigue registrada pero es opcional y su descripción lo
+advierte, para que el modelo no vuelva a caer en ella.
+
+Sin tope de aprobación: la escritura es de nivel 1 (REVERSIBLE) y queda auditada. Cambiar el
+nivel a `EXTERNAL` en `app/tools/grocery.py` añadiría el botón de aprobación.
 
 ## Configuración
 

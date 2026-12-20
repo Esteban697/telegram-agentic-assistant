@@ -67,6 +67,10 @@ def make_settings(**overrides: Any) -> Settings:
         # The test budget is deliberately small; the vision timeout must fit inside it.
         "vision_timeout_seconds": 5.0,
         "rate_limit_per_minute": 100,
+        # Pinned off for the same reason as `store_backend`: the unit suite must not inherit an
+        # integration switched on in the developer's `.env`. Tests that exercise DOMIQ build it
+        # from a `model_copy`, so they still see the settings they ask for.
+        "domiq_enabled": False,
     }
     base.update(overrides)
     return Settings(**base).validate_or_raise()

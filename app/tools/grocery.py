@@ -18,7 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.errors import AssistantError
+from app.errors import AssistantError, DomIQAmbiguous
 from app.integrations.domiq import DomIQClient
 from app.logging_config import current_update_id
 from app.policy.risk import RiskLevel
@@ -39,8 +39,16 @@ class PreviewArgs(BaseModel):
 class ExecuteArgs(BaseModel):
     intent: dict[str, Any] = Field(
         description=(
-            "The exact `intent` object returned by preview_grocery_command, unchanged. Never "
-            "build one from scratch and never edit a quantity, a unit or a name."
+            "The structured command, built from what the user said. Shapes: "
+            "{'type': 'add', 'items': [{'name': '<as the user said it>', 'quantity': 2, "
+            "'unit': 'carton', 'note': null}]}; "
+            "{'type': 'remove', 'name': '<as the user said it>', 'item_id': null}; "
+            "{'type': 'mark_purchased', 'name': '<as the user said it>', 'item_id': null}; "
+            "{'type': 'list'}. Keep names in the words the user used. Use exactly the quantities, "
+            "units and names the user gave (common units: item, pack, box, bag, bottle, can, "
+            "carton, kg, g, l, ml); never invent, round or normalise a quantity the user did not "
+            "say. Set item_id only from a candidate returned by a previous needs_clarification "
+            "result."
         ),
     )
 
@@ -138,6 +146,18 @@ class GroceryTools:
             data = await self.client.execute(
                 user_id, args.intent, idempotency_key=_idempotency_key()
             )
+        except DomIQAmbiguous as exc:
+            # Several items match. Nothing was written (DOMIQ guarantees it), and the model can
+            # only act on the candidates if they come back as data: a failure carries just its
+            # error code. So this is a successful call whose outcome needs a question.
+            candidates = [item for item in exc.details if isinstance(item, dict)]
+            return ToolResult.success(
+                {
+                    "needs_clarification": True,
+                    "candidates": candidates,
+                    "message": exc.detail,
+                }
+            )
         except AssistantError as exc:
             return _failure(exc)
 
@@ -154,37 +174,40 @@ class GroceryTools:
 def specs(tools: GroceryTools) -> list[ToolSpec]:
     return [
         ToolSpec(
-            name="preview_grocery_command",
-            description=(
-                "Parse a shared-household grocery command from the user's own sentence, without "
-                "writing anything. Returns the intent DOMIQ understood, a summary and "
-                "needs_clarification. If needs_clarification is false, call "
-                "execute_grocery_intent with that intent; if it is true, ask the user which item "
-                "they mean (show the candidates) and do not execute. Errors: domiq_unmapped "
-                "means this Telegram account is not linked to a household member yet — ask the "
-                "household admin to link it; domiq_auth is a deployment fault, tell the user it "
-                "is not something the chat can fix."
-            ),
-            args_model=PreviewArgs,
-            risk_level=RiskLevel.READ,
-            timeout_seconds=15.0,
-            handler=tools.preview_grocery_command,
-        ),
-        ToolSpec(
             name="execute_grocery_intent",
             description=(
-                "Apply a previewed command to the household's shared grocery list in DOMIQ. "
-                "Pass the intent returned by preview_grocery_command unchanged. Adds apply "
-                "immediately, so only call it when preview said needs_clarification was false. "
-                "Reply to the user in Spanish, using the action, items and counts rather than "
-                "the API's English `message`. Errors: domiq_ambiguous means several items match "
-                "— ask which one; domiq_not_found means nothing on the list matches; "
-                "domiq_conflict means the same command was already being applied."
+                "Apply a grocery command to the household's shared list in DOMIQ. This is the "
+                "primary grocery tool: read the user's own sentence — Spanish is fine — and "
+                "build the intent yourself; do not call preview_grocery_command for it. Adds "
+                "apply immediately, so execute in the same turn, without asking for "
+                "confirmation, when the request is clear. Reply in Spanish from the action, "
+                "items and counts; do not echo the API's English `message`. If the result has "
+                "needs_clarification, ask which candidate the user means and, on the next "
+                "message, call again with that candidate's id as item_id. Errors: domiq_unmapped "
+                "means this Telegram account is not linked to a household member — ask the "
+                "household admin to link it; domiq_not_found means nothing on the list matches; "
+                "domiq_conflict means the same command was already being applied; domiq_auth is "
+                "a deployment fault, not something the chat can fix."
             ),
             args_model=ExecuteArgs,
             risk_level=RiskLevel.REVERSIBLE,
             timeout_seconds=20.0,
             handler=tools.execute_grocery_intent,
+        ),
+        ToolSpec(
+            name="preview_grocery_command",
+            description=(
+                "Optional. Ask DOMIQ to parse a grocery sentence and show what it understood, "
+                "without writing. Its deterministic parser understands English command phrasing "
+                "('add two oat milks and coffee'), not Spanish, so a Spanish sentence comes back "
+                "as one bogus item. Use it only to inspect how DOMIQ would parse an English "
+                "phrase; for a request from the user, build the intent and call "
+                "execute_grocery_intent instead."
+            ),
+            args_model=PreviewArgs,
+            risk_level=RiskLevel.READ,
+            timeout_seconds=15.0,
+            handler=tools.preview_grocery_command,
         ),
     ]
 
