@@ -329,6 +329,26 @@ class ChatAgent:
                     {"role": "tool", "content": f"{tool_name}: {exc.code}"}
                 )
                 continue
+            except AssistantError as exc:
+                # A name that is not in the registry (`executes_grocery_intent`, a misspelling the
+                # model really produced) used to escape this node and turn the whole turn into
+                # "unexpected error", so the user saw a failure for a typo the model could fix.
+                # Report it to the model with the names it may choose, exactly as a rejected
+                # argument already is; MAX_TOOL_ITERATIONS bounds the retry.
+                _logger.warning("unknown tool requested", extra=exc.as_log_fields())
+                results.append(
+                    {"tool_name": tool_name, "ok": False, "error_code": "unknown_tool"}
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "content": (
+                            f"{tool_name}: error unknown_tool; available tools: "
+                            + ", ".join(self._registry.names())
+                        ),
+                    }
+                )
+                continue
 
             if decision.needs_approval:
                 if self._approvals is None:  # pragma: no cover - always wired in production

@@ -28,8 +28,10 @@ Telegram ──► asistente (estado de conversación) ──HTTPS+HMAC──►
 3. Las altas se aplican al momento, sin turno de confirmación: es lo que pide la especificación
    del producto. El libro de herramientas registra la escritura.
 4. Si la respuesta trae `needs_clarification` (un `409 AMBIGUOUS_ITEM`), el asistente pregunta
-   cuál de los candidatos es y, con el siguiente mensaje, reintenta con su `item_id`. Así los
-   candidatos llegan al modelo como datos; un fallo sólo le daría el código de error.
+   cuál de los candidatos es. En el mensaje siguiente **no hay `item_id`**: los resultados de
+   herramienta no sobreviven entre turnos, así que el modelo repite el comando con la unidad
+   canónica pegada al nombre (`café pack`, no `café paquete`). DOMIQ resuelve así sin estado.
+   Los candidatos llegan al modelo como datos; un fallo sólo le daría el código de error.
 5. La respuesta se compone en español a partir de `action`, `items` y `counts`; el `message` de
    la API viene en inglés y no se reenvía tal cual.
 
@@ -72,6 +74,10 @@ con `--set-secrets`; nunca se escribe en el repositorio ni se pasa por `argv`.
   guardan candidatos pendientes entre mensajes. La alternativa admitida por el contrato es pedir
   la unidad (`quita el café del paquete`). Guardar candidatos exige una tabla de estado, que es
   una decisión de esquema.
+- **El modelo se equivoca al nombrar herramientas.** Con `gpt-oss:120b-cloud` se observaron
+  `executes_grocery_intent` y hasta un `assistant<|channel|>commentary` (fugas de la plantilla de
+  chat). El nodo de herramientas ahora le devuelve `unknown_tool` con la lista de nombres válidos
+  en vez de tumbar el turno; aun así, un modelo más fiable reduce estos turnos perdidos.
 - **Reloj**: la firma exige ±300 s respecto al reloj de DOMIQ. Cloud Run sincroniza por NTP.
 - **Un solo consumidor de Telegram**: el asistente es el canal; el adaptador webhook de DOMIQ no
   se usa.

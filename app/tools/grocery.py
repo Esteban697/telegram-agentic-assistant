@@ -47,8 +47,10 @@ class ExecuteArgs(BaseModel):
             "{'type': 'list'}. Keep names in the words the user used. Use exactly the quantities, "
             "units and names the user gave (common units: item, pack, box, bag, bottle, can, "
             "carton, kg, g, l, ml); never invent, round or normalise a quantity the user did not "
-            "say. Set item_id only from a candidate returned by a previous needs_clarification "
-            "result."
+            "say. For a remove or mark_purchased the user has already narrowed down by unit, "
+            "append that unit token verbatim to the name — '<name> pack' — using one of the "
+            "tokens above and never a translation of the user's word; or set item_id from a "
+            "candidate you can still see in this turn."
         ),
     )
 
@@ -182,8 +184,11 @@ def specs(tools: GroceryTools) -> list[ToolSpec]:
                 "apply immediately, so execute in the same turn, without asking for "
                 "confirmation, when the request is clear. Reply in Spanish from the action, "
                 "items and counts; do not echo the API's English `message`. If the result has "
-                "needs_clarification, ask which candidate the user means and, on the next "
-                "message, call again with that candidate's id as item_id. Errors: domiq_unmapped "
+                "needs_clarification, ask which candidate the user means. On the next message, "
+                "call again with the unit token appended to the name — '<name> pack' — using the "
+                "token itself, not a translation of the user's word, because tool results do not "
+                "survive between turns and item_id is only available in the same turn. "
+                "Errors: domiq_unmapped "
                 "means this Telegram account is not linked to a household member — ask the "
                 "household admin to link it; domiq_not_found means nothing on the list matches; "
                 "domiq_conflict means the same command was already being applied; domiq_auth is "

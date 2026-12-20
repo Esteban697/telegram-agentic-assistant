@@ -221,9 +221,12 @@ def test_the_execute_description_asks_for_a_built_intent_and_a_spanish_reply() -
     assert "build the intent yourself" in description
     assert "Spanish" in description
     assert "without asking for confirmation" in description
+    # Tool results do not survive between turns, so the follow-up names the unit instead.
+    assert "<name> pack" in description
     # The intent schema must warn against inventing quantities, since the model now writes it.
     field = declared["execute_grocery_intent"].args_model.model_fields["intent"]
     assert "never invent" in (field.description or "")
+    assert "<name> pack" in (field.description or "")
 
 
 def test_preview_warns_that_its_parser_is_english_only() -> None:
