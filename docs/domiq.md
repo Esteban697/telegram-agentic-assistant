@@ -56,17 +56,20 @@ DOMIQ_TIMEOUT_SECONDS=15
 `DOMIQ_SHARED_SECRET` es un secreto de despliegue: en producción va en Secret Manager y se monta
 con `--set-secrets`; nunca se escribe en el repositorio ni se pasa por `argv`.
 
-## Qué falta para producción
+## Producción
 
-1. Una URL https del API de DOMIQ (no la PWA ni Vite). Hoy el valor por defecto es local.
-2. El secreto compartido en Secret Manager en **los dos** lados, rotado a la vez.
-3. Añadir `DOMIQ_*` a `scripts/deploy.sh` (variables + `--set-secrets`). No se hizo todavía
-   porque el despliegue queda con la integración desactivada hasta que exista la URL.
-4. Vincular el id numérico de Telegram de cada miembro en DOMIQ
-   (`scripts/link_telegram.py --list` debe mostrar exactamente dos). El endpoint de vínculo es
-   administrativo: el asistente no lo expone.
-5. Dejar el webhook propio de DOMIQ apagado (`TELEGRAM_WEBHOOK_ENABLED=false`): solo un proceso
-   debe recibir updates de Telegram.
+El despliegue ya lleva la integración:
+
+- `scripts/deploy.sh` fija `DOMIQ_ENABLED=true` y
+  `DOMIQ_API_BASE_URL=https://domiq-api-i5zkjcm43q-ew.a.run.app`.
+- El secreto vive en `~/.taa/secrets/domiq-shared-secret` y en Secret Manager como
+  `taa-prod-domiq-shared-secret-regional`; se monta como `DOMIQ_SHARED_SECRET` en el servicio y
+  en los jobs.
+- El id numérico de Telegram de cada miembro se vincula en DOMIQ
+  (`scripts/link_telegram.py --list`). El endpoint de vínculo es administrativo: el asistente no
+  lo expone.
+- El webhook propio de DOMIQ queda apagado (`TELEGRAM_WEBHOOK_ENABLED=false`): solo el asistente
+  recibe updates de Telegram.
 
 ## Límites conocidos
 

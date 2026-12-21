@@ -79,9 +79,10 @@ AR_REPO="${PREFIX}-images"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${AR_REPO}/${PREFIX}-app"
 IMAGE_TAG="${TAA_IMAGE_TAG:-$(date -u +%Y%m%d%H%M%S)}"
 
-# Seis secretos, aunque `DATABASE_SYNC_URL` y `DATABASE_URL` montan **el mismo** secreto
+# Siete secretos, aunque `DATABASE_SYNC_URL` y `DATABASE_URL` montan **el mismo** secreto
 # (la DSN es la misma cadena; el driver `postgresql+psycopg` sirve para las dos), así que no hay
-# un secreto "de checkpointer" que nadie lea. El quinto es el JSON de OAuth de Google Calendar.
+# un secreto "de checkpointer" que nadie lea. Los otros son el JSON de OAuth de Google Calendar,
+# el token de servicio de SplitTogether y el secreto HMAC de DOMIQ.
 SECRET_BOT_TOKEN="${PREFIX}-telegram-bot-token-regional"
 SECRET_WEBHOOK="${PREFIX}-telegram-webhook-secret-regional"
 SECRET_OLLAMA="${PREFIX}-ollama-api-key-regional"
@@ -89,6 +90,8 @@ SECRET_DATABASE_URL="${PREFIX}-database-url-regional"
 SECRET_GOOGLE_OAUTH="${PREFIX}-google-oauth-credentials-regional"
 # Service token the SplitTogether backend verifies for /agent/*; never a user credential.
 SECRET_SPLITTOGETHER="${PREFIX}-splittogether-agent-token-regional"
+# Shared HMAC secret the DOMIQ backend verifies for /assistant; never a user credential.
+SECRET_DOMIQ="${PREFIX}-domiq-shared-secret-regional"
 
 # Directorio con los ficheros de valores (modo 600). El script solo usa las **rutas**: ver la
 # regla 4. Ver `docs/despliegue.md` §Secretos para cómo se crean.
@@ -108,6 +111,7 @@ VERSION_OLLAMA="$SECRET_VERSION_DEFAULT"
 VERSION_DATABASE_URL="$SECRET_VERSION_DEFAULT"
 VERSION_GOOGLE_OAUTH="$SECRET_VERSION_DEFAULT"
 VERSION_SPLITTOGETHER="$SECRET_VERSION_DEFAULT"
+VERSION_DOMIQ="$SECRET_VERSION_DEFAULT"
 
 # **La base de datos es Supabase, no Cloud SQL** (decisión del 2026-10-18). El límite que manda
 # no es el `max_connections` del servidor (60) sino el del **pooler Supavisor en modo sesión: 14
@@ -376,6 +380,10 @@ COMMON_ENV=(
   "MORNING_BRIEF_ENABLED=true"
   "SPLITTOGETHER_ENABLED=true"
   "SPLITTOGETHER_API_BASE_URL=https://split-together-app.web.app/api/v1"
+  # DOMIQ is the shared grocery list. Outside development the API URL must be https; the
+  # shared secret is mounted from Secret Manager below.
+  "DOMIQ_ENABLED=true"
+  "DOMIQ_API_BASE_URL=https://domiq-api-i5zkjcm43q-ew.a.run.app"
 )
 
 common_env_payload() {
@@ -390,7 +398,8 @@ common_secrets() {
     "OLLAMA_API_KEY=${SECRET_OLLAMA}:${VERSION_OLLAMA}" \
     "DATABASE_URL=${SECRET_DATABASE_URL}:${VERSION_DATABASE_URL}" \
     "DATABASE_SYNC_URL=${SECRET_DATABASE_URL}:${VERSION_DATABASE_URL}" \
-    "GOOGLE_OAUTH_CREDENTIALS=${SECRET_GOOGLE_OAUTH}:${VERSION_GOOGLE_OAUTH}"     "SPLITTOGETHER_AGENT_TOKEN=${SECRET_SPLITTOGETHER}:${VERSION_SPLITTOGETHER}"
+    "GOOGLE_OAUTH_CREDENTIALS=${SECRET_GOOGLE_OAUTH}:${VERSION_GOOGLE_OAUTH}"     "SPLITTOGETHER_AGENT_TOKEN=${SECRET_SPLITTOGETHER}:${VERSION_SPLITTOGETHER}" \
+    "DOMIQ_SHARED_SECRET=${SECRET_DOMIQ}:${VERSION_DOMIQ}"
 }
 
 common_secrets_payload() {
@@ -481,7 +490,7 @@ note ""
 note "Ficheros de secreto esperados en ${SECRETS_DIR} (modo 600):"
 declare -a SECRET_FILES_NEEDED=(
   "telegram-bot-token" "telegram-webhook-secret" "ollama-api-key" "database-url"
-  "google-oauth-credentials"
+  "google-oauth-credentials" "domiq-shared-secret"
 )
 for file in "${SECRET_FILES_NEEDED[@]}"; do
   if [[ -r "${SECRETS_DIR}/${file}" ]]; then
@@ -603,12 +612,12 @@ run_ensure "crear la cuenta de servicio de Scheduler (si no existe)" "gratis" \
     --project "$PROJECT"
 
 # ============================================================================================ #
-step 6 "Secret Manager: seis secretos y su versión" \
+step 6 "Secret Manager: siete secretos y su versión" \
      "facturable: céntimos/mes por secreto y por operación de acceso (pendiente de confirmar)"
 # ============================================================================================ #
 note "Los valores NO se pasan como argumento: gcloud los lee del fichero (--data-file)."
 note "Un solo secreto sirve para DATABASE_URL y DATABASE_SYNC_URL: la DSN es la misma cadena."
-for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER"; do
+for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER" "$SECRET_DOMIQ"; do
   run_ensure "crear el secreto ${secret} (si no existe)" "pendiente de confirmar" \
     "gcloud secrets describe ${secret}" secret_exists \
     gcloud secrets create "$secret" \
@@ -624,8 +633,9 @@ declare -A SECRET_FILES=(
   ["$SECRET_DATABASE_URL"]="${SECRETS_DIR}/database-url"
   ["$SECRET_GOOGLE_OAUTH"]="${SECRETS_DIR}/google-oauth-credentials"
   ["$SECRET_SPLITTOGETHER"]="${SECRETS_DIR}/splittogether-agent-token"
+  ["$SECRET_DOMIQ"]="${SECRETS_DIR}/domiq-shared-secret"
 )
-for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER"; do
+for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER" "$SECRET_DOMIQ"; do
   # `versions add` is additive: a matching value must not create a new billable version on every
   # deploy. In print mode the command is shown; in execute mode it only runs when the file differs.
   if (( APPROVED == 0 )) || ! secret_value_matches "$secret" "${SECRET_FILES[$secret]}"; then
@@ -648,7 +658,7 @@ done
 # hacer — y el servicio y los jobs quedan montados sobre la versión **antigua** mientras el
 # despliegue informa de éxito. Es una lectura gratis y los pasos 11-13 necesitan el número.
 declare -A SECRET_VERSIONS=()
-for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER"; do
+for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER" "$SECRET_DOMIQ"; do
   if [[ -n "${TAA_SECRET_VERSION:-}" ]]; then
     SECRET_VERSIONS["$secret"]="$TAA_SECRET_VERSION"
     continue
@@ -675,7 +685,8 @@ VERSION_OLLAMA="${SECRET_VERSIONS[$SECRET_OLLAMA]:-$SECRET_VERSION_DEFAULT}"
 VERSION_DATABASE_URL="${SECRET_VERSIONS[$SECRET_DATABASE_URL]:-$SECRET_VERSION_DEFAULT}"
 VERSION_GOOGLE_OAUTH="${SECRET_VERSIONS[$SECRET_GOOGLE_OAUTH]:-$SECRET_VERSION_DEFAULT}"
 VERSION_SPLITTOGETHER="${SECRET_VERSIONS[$SECRET_SPLITTOGETHER]:-$SECRET_VERSION_DEFAULT}"
-note "versiones fijadas: bot-token:${VERSION_BOT_TOKEN} webhook:${VERSION_WEBHOOK} ollama:${VERSION_OLLAMA} database-url:${VERSION_DATABASE_URL} google-oauth:${VERSION_GOOGLE_OAUTH} splittogether:${VERSION_SPLITTOGETHER}"
+VERSION_DOMIQ="${SECRET_VERSIONS[$SECRET_DOMIQ]:-$SECRET_VERSION_DEFAULT}"
+note "versiones fijadas: bot-token:${VERSION_BOT_TOKEN} webhook:${VERSION_WEBHOOK} ollama:${VERSION_OLLAMA} database-url:${VERSION_DATABASE_URL} google-oauth:${VERSION_GOOGLE_OAUTH} splittogether:${VERSION_SPLITTOGETHER} domiq:${VERSION_DOMIQ}"
 
 # ============================================================================================ #
 step 7 "Bucket privado de documentos" \
@@ -730,7 +741,7 @@ run "runtime: leer el dataset de facturación" "gratis" \
     --role="roles/bigquery.dataViewer" \
     --condition=None \
     --project "$PROJECT"
-for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER"; do
+for secret in "$SECRET_BOT_TOKEN" "$SECRET_WEBHOOK" "$SECRET_OLLAMA" "$SECRET_DATABASE_URL" "$SECRET_GOOGLE_OAUTH" "$SECRET_SPLITTOGETHER" "$SECRET_DOMIQ"; do
   run "runtime: leer el secreto ${secret}" "gratis" \
     gcloud secrets add-iam-policy-binding "$secret" \
       --member="serviceAccount:${RUNTIME_SA_EMAIL}" \

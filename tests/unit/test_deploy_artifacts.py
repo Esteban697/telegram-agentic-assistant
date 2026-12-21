@@ -294,6 +294,7 @@ def secrets_dir(tmp_path: pathlib.Path) -> pathlib.Path:
         "database-url",
         "checkpoint-url",
         "google-oauth-credentials",
+        "domiq-shared-secret",
     ):
         (directory / name).write_text("SENTINEL-DO-NOT-PRINT-" + name + "\n", encoding="utf-8")
     return directory
@@ -771,6 +772,7 @@ EXPECTED_SECRETS = {
     "DATABASE_SYNC_URL",
     "GOOGLE_OAUTH_CREDENTIALS",
     "SPLITTOGETHER_AGENT_TOKEN",
+    "DOMIQ_SHARED_SECRET",
 }
 
 
@@ -819,6 +821,17 @@ def test_every_component_gets_the_same_environment_and_no_dead_secret() -> None:
     )
 
 
+def test_the_deployed_environment_enables_domiq_against_https() -> None:
+    """The integration is only live if the deploy turns it on and points it at HTTPS."""
+
+    from scripts.validate_deploy_env import parse_dump
+
+    environment = parse_dump(deploy_env_dump())["service"]["env"]
+
+    assert environment["DOMIQ_ENABLED"] == "true"
+    assert environment["DOMIQ_API_BASE_URL"].startswith("https://")
+
+
 def test_the_environment_check_can_fail() -> None:
     """**The companion.** Drop one required variable and the same check must go red.
 
@@ -838,7 +851,13 @@ def test_the_environment_check_can_fail() -> None:
             if f" {variable}=" not in line and f" {variable} " not in line
         )
 
-    for variable in ("TELEGRAM_ALLOWED_USER_IDS", "DATABASE_SYNC_URL", "TELEGRAM_WEBHOOK_SECRET"):
+    for variable in (
+        "TELEGRAM_ALLOWED_USER_IDS",
+        "DATABASE_SYNC_URL",
+        "TELEGRAM_WEBHOOK_SECRET",
+        "DOMIQ_API_BASE_URL",
+        "DOMIQ_SHARED_SECRET",
+    ):
         problems = validate_components(without(variable))
         assert problems, f"removing {variable} was not detected"
 
@@ -1197,8 +1216,8 @@ def test_resuming_resolves_the_secret_version_instead_of_pinning_one(
         ["--from-step", "8"], secrets_dir=secrets_dir, extra_env={"TAA_ALLOWED_USER_IDS": "42"}
     ).stdout
 
-    assert version_resolution_count(plan) == 6, (
-        "each of the six secrets must be resolved exactly once: "
+    assert version_resolution_count(plan) == 7, (
+        "each of the seven secrets must be resolved exactly once: "
         f"{version_resolution_count(plan)} lookups found"
     )
     assert "resolver la versión activa" in plan
